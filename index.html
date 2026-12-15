@@ -1,0 +1,495 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <title>ระบบสรุปค่าอาหารคนไข้</title>
+  <script charset="utf-8" src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+  <style>
+    :root {
+      --primary: #0f766e;
+      --primary-dark: #115e59;
+      --primary-light: #f0fdfa;
+      --line-green: #06c755;
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --text: #1e293b;
+      --muted: #64748b;
+      --border: #cbd5e1;
+      --danger: #dc2626;
+    }
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { margin: 0; padding: 0; background: var(--bg); color: var(--text); }
+    .header {
+      background: var(--primary); color: #fff; padding: 14px 16px;
+      text-align: center; font-size: 17px; font-weight: 700;
+      position: sticky; top: 0; z-index: 10; box-shadow: 0 2px 6px rgba(0,0,0,0.1);
+    }
+    .sub-status { font-size: 11px; font-weight: 400; opacity: 0.9; margin-top: 2px; }
+    .tabs {
+      display: flex; background: #fff; border-bottom: 1px solid var(--border);
+      position: sticky; top: 58px; z-index: 9;
+    }
+    .tab-btn {
+      flex: 1; padding: 12px 8px; border: none; background: transparent;
+      font-size: 15px; font-weight: 600; color: var(--muted); cursor: pointer;
+      border-bottom: 3px solid transparent;
+    }
+    .tab-btn.active { color: var(--primary); border-bottom-color: var(--primary); background: var(--primary-light); }
+    .container { max-width: 540px; margin: 0 auto; padding: 14px; }
+    .card {
+      background: var(--card); border-radius: 12px; padding: 16px;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.06); margin-bottom: 14px;
+    }
+    label.field-label { display: block; font-weight: 700; margin-bottom: 8px; font-size: 14px; }
+    .upload-box {
+      border: 2px dashed var(--primary); border-radius: 10px; padding: 18px;
+      text-align: center; background: var(--primary-light); cursor: pointer; display: block;
+    }
+    .upload-box input { display: none; }
+    .preview-img {
+      max-width: 100%; max-height: 220px; border-radius: 8px;
+      margin-top: 10px; display: none; object-fit: contain; border: 1px solid var(--border);
+    }
+    textarea {
+      width: 100%; min-height: 120px; padding: 12px; border-radius: 10px;
+      border: 1px solid var(--border); font-size: 15px; line-height: 1.45; resize: vertical;
+    }
+    textarea:focus, input[type="date"]:focus { outline: none; border-color: var(--primary); }
+    .live-badge {
+      margin-top: 8px; padding: 10px 12px; border-radius: 8px;
+      background: #f8fafc; border: 1px solid var(--border); font-size: 13px; color: var(--muted);
+    }
+    .live-badge.valid { background: #ecfdf5; border-color: #6ee7b7; color: #065f46; }
+    .checkbox-row {
+      display: flex; align-items: center; gap: 10px; margin-bottom: 14px;
+      background: #fff; padding: 12px 14px; border-radius: 10px; border: 1px solid var(--border);
+      font-size: 14px; font-weight: 600; cursor: pointer;
+    }
+    .checkbox-row input { width: 18px; height: 18px; accent-color: var(--line-green); }
+    .btn {
+      width: 100%; padding: 14px; border: none; border-radius: 10px;
+      font-size: 16px; font-weight: 700; cursor: pointer;
+      display: flex; align-items: center; justify-content: center; gap: 8px;
+    }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-primary:disabled { background: #94a3b8; cursor: not-allowed; }
+    .btn-line { background: var(--line-green); color: #fff; margin-top: 10px; }
+    .btn-outline { background: #fff; color: var(--primary); border: 1.5px solid var(--primary); margin-top: 8px; }
+    .btn-sm { padding: 6px 10px; font-size: 12px; border-radius: 6px; width: auto; }
+    .btn-danger { background: #fee2e2; color: var(--danger); border: 1px solid #fecaca; }
+    .alert { padding: 14px; border-radius: 10px; margin-bottom: 14px; font-size: 14px; line-height: 1.5; display: none; }
+    .alert-error { background: #fef2f2; border: 1px solid #fecaca; color: #991b1b; }
+    .alert-success { background: #f0fdf4; border: 1px solid #bbf7d0; color: #166534; }
+    .summary-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin: 12px 0; }
+    .stat-box { background: #f8fafc; padding: 10px; border-radius: 8px; border: 1px solid #e2e8f0; }
+    .stat-label { font-size: 12px; color: var(--muted); }
+    .stat-val { font-size: 17px; font-weight: 700; color: var(--text); margin-top: 2px; }
+    .stat-box.total { grid-column: span 2; background: var(--primary-light); border-color: #99f6e4; }
+    .stat-box.total .stat-val { font-size: 22px; color: var(--primary-dark); }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 8px; }
+    th { background: #f1f5f9; text-align: left; padding: 8px 6px; border-bottom: 2px solid var(--border); }
+    td { padding: 9px 6px; border-bottom: 1px solid #e2e8f0; vertical-align: top; }
+    .num { text-align: right; font-variant-numeric: tabular-nums; }
+    .hidden { display: none; }
+    .toast {
+      position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
+      background: #1e293b; color: #fff; padding: 10px 18px; border-radius: 20px;
+      font-size: 14px; opacity: 0; pointer-events: none; transition: 0.3s; z-index: 99;
+    }
+    .toast.show { opacity: 1; }
+  </style>
+</head>
+<body>
+  <div class="header">
+    🏥 ระบบสรุปค่าอาหารคนไข้รายวัน
+    <div id="liffStatus" class="sub-status">กำลังเชื่อมต่อ LINE LIFF...</div>
+  </div>
+
+  <div class="tabs">
+    <button class="tab-btn active" id="tabFormBtn" onclick="switchTab('form')">📝 บันทึกบิลอาหาร</button>
+    <button class="tab-btn" id="tabSummaryBtn" onclick="switchTab('summary')">📊 สรุปยอดรายวัน</button>
+  </div>
+
+  <!-- แท็บที่ 1: บันทึกบิล -->
+  <div class="container" id="formView">
+    <div id="formAlert" class="alert"></div>
+
+    <div class="card">
+      <label class="field-label">1. เลือกรูปสลิป LINE MAN</label>
+      <label class="upload-box" for="slipInput">
+        <div id="uploadPrompt">📷 แตะเพื่อเลือกรูปสลิปจากอัลบั้ม</div>
+        <img id="previewImg" class="preview-img" alt="ตัวอย่างสลิป">
+        <input type="file" id="slipInput" accept="image/*" onchange="handleImageSelect(event)">
+      </label>
+    </div>
+
+    <div class="card">
+      <label class="field-label">2. วางข้อความรายชื่อห้อง (ชุดเดียวกับที่ส่งในกลุ่ม)</label>
+      <textarea id="rosterInput" oninput="updateLivePreview()" placeholder="ตัวอย่าง:
+ค่าอาหารเช้าคนไข้
+A8 คุณ ศศินันท์. มงคลธนวัฒน์
+A6 คุณ อารีย์ เปลี่ยนสมบูรณ์
+วันที่ 11 ธันวาคม พ.ศ.2569"></textarea>
+      <div id="livePreview" class="live-badge">วางข้อความรายชื่อเพื่อตรวจสอบจำนวนห้องอัตโนมัติ</div>
+    </div>
+
+    <label class="checkbox-row" id="autoSendWrapper">
+      <input type="checkbox" id="autoSendChat" checked>
+      <span>ส่งผลหารบิลนี้เข้ากลุ่มไลน์อัตโนมัติหลังบันทึก</span>
+    </label>
+
+    <button id="submitBtn" class="btn btn-primary" onclick="submitBillForm()">
+      ✨ อ่านสลิปและบันทึกยอด
+    </button>
+  </div>
+
+  <!-- แท็บที่ 2: สรุปยอดรายวัน -->
+  <div class="container hidden" id="summaryView">
+    <div class="card">
+      <label class="field-label" for="summaryDate">เลือกวันที่ต้องการดูสรุปยอด</label>
+      <input type="date" id="summaryDate" onchange="loadSummary()" style="width:100%; padding:10px; border-radius:8px; border:1px solid var(--border); font-size:15px;">
+
+      <div id="summaryLoading" style="text-align:center; padding:20px; color:var(--muted);">กำลังโหลดข้อมูล...</div>
+
+      <div id="summaryContent" class="hidden">
+        <div class="summary-grid">
+          <div class="stat-box total">
+            <div class="stat-label">ยอดรวมค่าอาหารทั้งวัน (<span id="lblThaiDate">-</span>)</div>
+            <div class="stat-val" id="valGrand">0.00 บาท</div>
+          </div>
+          <div class="stat-box"><div class="stat-label">🍳 มื้อเช้า</div><div class="stat-val" id="valMorning">0.00</div></div>
+          <div class="stat-box"><div class="stat-label">☀️ มื้อกลางวัน</div><div class="stat-val" id="valLunch">0.00</div></div>
+          <div class="stat-box"><div class="stat-label">🌙 มื้อเย็น</div><div class="stat-val" id="valDinner">0.00</div></div>
+          <div class="stat-box"><div class="stat-label">🍽️ มื้ออื่นๆ</div><div class="stat-val" id="valOther">0.00</div></div>
+        </div>
+
+        <button id="sendSummaryLineBtn" class="btn btn-line" onclick="sendDailySummaryToLine()">
+          📤 ส่งตารางสรุปยอดเข้ากลุ่มไลน์ทันที
+        </button>
+        <button class="btn btn-outline" onclick="copySummaryToClipboard()">
+          📋 คัดลอกข้อความสรุป
+        </button>
+
+        <div style="overflow-x:auto; margin-top:14px;">
+          <table>
+            <thead>
+              <tr>
+                <th>ห้อง / ชื่อคนไข้</th>
+                <th class="num">เช้า</th>
+                <th class="num">กลางวัน</th>
+                <th class="num">เย็น</th>
+                <th class="num">รวม</th>
+              </tr>
+            </thead>
+            <tbody id="roomTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <div class="card hidden" id="rawRecordsCard">
+      <label class="field-label">รายการบิลที่บันทึกในวันนี้ (กดลบได้หากคีย์ผิด)</label>
+      <div id="rawRecordsList"></div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast">ดำเนินการเรียบร้อย</div>
+
+  <script>
+    // =========================================================================
+    // ตั้งค่า LIFF ID และลิงก์ Web App ของ Google Apps Script
+    // =========================================================================
+    const LIFF_ID = 'ใส่_LIFF_ID_ของคุณที่นี่';
+    const GAS_API_URL = 'ใส่_URL_ของ_GOOGLE_APPS_SCRIPT_ที่ลงท้ายด้วย_exec';
+
+    let compressedBase64 = '';
+    let latestLineSummaryText = '';
+    let canSendToChat = false;
+
+    window.onload = async function() {
+      const today = new Date();
+      const yyyy = today.getFullYear();
+      const mm = String(today.getMonth() + 1).padStart(2, '0');
+      const dd = String(today.getDate()).padStart(2, '0');
+      document.getElementById('summaryDate').value = `${yyyy}-${mm}-${dd}`;
+
+      await initLiffApp();
+    };
+
+    async function initLiffApp() {
+      const statusEl = document.getElementById('liffStatus');
+      try {
+        await liff.init({ liffId: LIFF_ID });
+        const context = liff.getContext();
+        if (liff.isInClient() && context && ['group', 'room', 'utou'].includes(context.type)) {
+          canSendToChat = true;
+          statusEl.textContent = '🟢 เชื่อมต่อห้องแชตพร้อมส่งรายงานอัตโนมัติ';
+        } else {
+          statusEl.textContent = '🟡 เปิดผ่านเบราว์เซอร์ (ใช้ปุ่มคัดลอกข้อความแทนการส่งอัตโนมัติ)';
+          document.getElementById('autoSendChat').checked = false;
+        }
+      } catch (err) {
+        console.error('LIFF Init Error:', err);
+        statusEl.textContent = '⚠️ โหมดเว็บทั่วไป (LIFF Init ไม่สำเร็จ)';
+        document.getElementById('autoSendChat').checked = false;
+      }
+    }
+
+    async function callGasApi(payload) {
+      const res = await fetch(GAS_API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(payload)
+      });
+      return await res.json();
+    }
+
+    function switchTab(tab) {
+      document.getElementById('formView').classList.toggle('hidden', tab !== 'form');
+      document.getElementById('summaryView').classList.toggle('hidden', tab !== 'summary');
+      document.getElementById('tabFormBtn').classList.toggle('active', tab === 'form');
+      document.getElementById('tabSummaryBtn').classList.toggle('active', tab === 'summary');
+      if (tab === 'summary') loadSummary();
+    }
+
+    function handleImageSelect(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        const img = new Image();
+        img.onload = function() {
+          const canvas = document.createElement('canvas');
+          const maxDim = 1280;
+          let w = img.width, h = img.height;
+          if (w > maxDim || h > maxDim) {
+            if (w > h) { h = Math.round(h * maxDim / w); w = maxDim; }
+            else { w = Math.round(w * maxDim / h); h = maxDim; }
+          }
+          canvas.width = w;
+          canvas.height = h;
+          canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+
+          const dataUrl = canvas.toDataURL('image/jpeg', 0.85);
+          compressedBase64 = dataUrl.split(',')[1];
+
+          const preview = document.getElementById('previewImg');
+          preview.src = dataUrl;
+          preview.style.display = 'inline-block';
+          document.getElementById('uploadPrompt').textContent = '🔄 แตะเพื่อเปลี่ยนรูปสลิป';
+        };
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function updateLivePreview() {
+      const text = document.getElementById('rosterInput').value.trim();
+      const box = document.getElementById('livePreview');
+      if (!text.includes('ค่าอาหาร')) {
+        box.className = 'live-badge';
+        box.textContent = 'วางข้อความที่มีบรรทัด "ค่าอาหาร..." และรายชื่อห้อง';
+        return;
+      }
+      let meal = 'อื่นๆ';
+      if (/ค่าอาหารเช้า/.test(text)) meal = 'มื้อเช้า';
+      else if (/ค่าอาหาร(กลางวัน|เที่ยง)/.test(text)) meal = 'มื้อกลางวัน';
+      else if (/ค่าอาหารเย็น/.test(text)) meal = 'มื้อเย็น';
+
+      const lines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+      const rooms = [];
+      for (const line of lines) {
+        if (line.includes('ค่าอาหาร') || line.includes('วันที่')) continue;
+        const m = line.match(/^([A-Za-z]{0,3}\d{1,4})\s+(.+)$/);
+        if (m) rooms.push(m[1].toUpperCase());
+      }
+
+      if (rooms.length > 0) {
+        box.className = 'live-badge valid';
+        box.textContent = `✅ ตรวจพบ: ${meal} | จำนวน ${rooms.length} ห้อง (${rooms.join(', ')})`;
+      } else {
+        box.className = 'live-badge';
+        box.textContent = '⚠️ พบหัวข้ออาหารแล้ว แต่ยังไม่พบบรรทัดเลขห้อง (เช่น A8 คุณ ...)';
+      }
+    }
+
+    async function submitBillForm() {
+      const rosterText = document.getElementById('rosterInput').value.trim();
+      const alertBox = document.getElementById('formAlert');
+      const btn = document.getElementById('submitBtn');
+      const shouldAutoSend = document.getElementById('autoSendChat').checked;
+
+      alertBox.style.display = 'none';
+      if (!compressedBase64) return showAlert('error', 'กรุณาเลือกรูปสลิป LINE MAN ก่อนกดบันทึก');
+      if (!rosterText) return showAlert('error', 'กรุณาวางข้อความรายชื่อคนไข้แต่ละห้อง');
+
+      btn.disabled = true;
+      btn.textContent = '⏳ กำลังให้ AI อ่านสลิปและคำนวณ...';
+
+      try {
+        const res = await callGasApi({
+          action: 'submitBill',
+          base64Image: compressedBase64,
+          mimeType: 'image/jpeg',
+          rosterText: rosterText
+        });
+
+        btn.disabled = false;
+        btn.textContent = '✨ อ่านสลิปและบันทึกยอด';
+
+        if (!res.success) return showAlert('error', res.error);
+
+        let html = `<b>✅ บันทึกสำเร็จ!</b> (วันที่ ${res.thaiDate} - มื้อ${res.meal})<br>`;
+        html += `ร้าน: ${res.restaurant} | ยอดรวมบิล: <b>${res.totalAmount.toFixed(2)} บ.</b><br><hr style="border:0;border-top:1px solid #bbf7d0;margin:8px 0;">`;
+        res.shares.forEach(s => {
+          html += `• ห้อง <b>${s.room}</b> (${s.patient_name}): <b>${s.amount.toFixed(2)} บ.</b><br>`;
+        });
+        showAlert('success', html);
+
+        // ล้างฟอร์มเตรียมรับใบถัดไป
+        document.getElementById('slipInput').value = '';
+        document.getElementById('previewImg').style.display = 'none';
+        document.getElementById('uploadPrompt').textContent = '📷 แตะเพื่อเลือกรูปสลิปจากอัลบั้ม';
+        document.getElementById('rosterInput').value = '';
+        compressedBase64 = '';
+        updateLivePreview();
+        document.getElementById('summaryDate').value = res.isoDate;
+
+        // ส่งผลหารเข้ากลุ่มแชตทันทีผ่าน LIFF (หากเปิดจากกลุ่มไลน์)
+        if (shouldAutoSend && canSendToChat && res.groupPostText) {
+          await liff.sendMessages([{ type: 'text', text: res.groupPostText }]);
+          showToast('ส่งผลหารเข้ากลุ่มไลน์แล้ว');
+          setTimeout(() => liff.closeWindow(), 1200);
+        }
+      } catch (err) {
+        btn.disabled = false;
+        btn.textContent = '✨ อ่านสลิปและบันทึกยอด';
+        showAlert('error', 'เชื่อมต่อเซิร์ฟเวอร์ไม่สำเร็จ: ' + err.message);
+      }
+    }
+
+    async function loadSummary() {
+      const isoDate = document.getElementById('summaryDate').value;
+      document.getElementById('summaryLoading').classList.remove('hidden');
+      document.getElementById('summaryContent').classList.add('hidden');
+      document.getElementById('rawRecordsCard').classList.add('hidden');
+
+      try {
+        const res = await callGasApi({ action: 'getSummary', isoDate: isoDate });
+        if (!res.success) return;
+        const data = res.data;
+
+        document.getElementById('summaryLoading').classList.add('hidden');
+        document.getElementById('summaryContent').classList.remove('hidden');
+
+        latestLineSummaryText = data.lineText;
+        document.getElementById('lblThaiDate').textContent = data.thaiDate;
+        document.getElementById('valGrand').textContent = data.totals.grandTotal.toFixed(2) + ' บาท';
+        document.getElementById('valMorning').textContent = data.totals['เช้า'].toFixed(2);
+        document.getElementById('valLunch').textContent = data.totals['กลางวัน'].toFixed(2);
+        document.getElementById('valDinner').textContent = data.totals['เย็น'].toFixed(2);
+        document.getElementById('valOther').textContent = data.totals['อื่นๆ'].toFixed(2);
+
+        const tbody = document.getElementById('roomTableBody');
+        tbody.innerHTML = '';
+        if (data.rooms.length === 0) {
+          tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;color:#64748b;padding:16px;">ยังไม่มีข้อมูลค่าอาหารในวันที่เลือก</td></tr>';
+        } else {
+          data.rooms.forEach(r => {
+            const tr = document.createElement('tr');
+            tr.innerHTML = `
+              <td><b>${r.room}</b><br><span style="color:#64748b;font-size:12px;">${r.patient}</span></td>
+              <td class="num">${r.เช้า > 0 ? r.เช้า.toFixed(0) : '-'}</td>
+              <td class="num">${r.กลางวัน > 0 ? r.กลางวัน.toFixed(0) : '-'}</td>
+              <td class="num">${r.เย็น > 0 ? r.เย็น.toFixed(0) : '-'}</td>
+              <td class="num"><b>${r.total.toFixed(2)}</b></td>
+            `;
+            tbody.appendChild(tr);
+          });
+        }
+
+        const rawCard = document.getElementById('rawRecordsCard');
+        const rawList = document.getElementById('rawRecordsList');
+        rawList.innerHTML = '';
+        if (data.records.length > 0) {
+          rawCard.classList.remove('hidden');
+          data.records.forEach(rec => {
+            const div = document.createElement('div');
+            div.style.cssText = 'display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid #f1f5f9;font-size:13px;';
+            div.innerHTML = `
+              <div><b>${rec.room}</b> (${rec.patient}) • มื้อ${rec.meal} • <b>${rec.amount.toFixed(2)} บ.</b></div>
+              <button class="btn btn-sm btn-danger" onclick="removeRecord('${rec.recordId}')">ลบ</button>
+            `;
+            rawList.appendChild(div);
+          });
+        }
+      } catch (err) {
+        document.getElementById('summaryLoading').textContent = 'โหลดข้อมูลไม่สำเร็จ: ' + err.message;
+      }
+    }
+
+    async function sendDailySummaryToLine() {
+      if (!latestLineSummaryText) return;
+      if (canSendToChat) {
+        try {
+          await liff.sendMessages([{ type: 'text', text: latestLineSummaryText }]);
+          showToast('ส่งสรุปยอดเข้ากลุ่มไลน์เรียบร้อย');
+          setTimeout(() => liff.closeWindow(), 1000);
+          return;
+        } catch (err) {
+          console.error('sendMessages failed:', err);
+        }
+      }
+      copySummaryToClipboard();
+    }
+
+    async function removeRecord(recordId) {
+      if (!confirm('ยืนยันลบรายการนี้ใช่หรือไม่?')) return;
+      const res = await callGasApi({ action: 'deleteRecord', recordId: recordId });
+      if (res.success) {
+        showToast('ลบรายการเรียบร้อย');
+        loadSummary();
+      }
+    }
+
+    function copySummaryToClipboard() {
+      if (!latestLineSummaryText) return;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(latestLineSummaryText)
+          .then(() => showToast('คัดลอกสรุปยอดแล้ว นำไปวางในกลุ่มไลน์ได้เลย'))
+          .catch(() => fallbackCopyText(latestLineSummaryText));
+      } else {
+        fallbackCopyText(latestLineSummaryText);
+      }
+    }
+
+    function fallbackCopyText(text) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+      showToast('คัดลอกสรุปยอดแล้ว นำไปวางในกลุ่มไลน์ได้เลย');
+    }
+
+    function showAlert(type, htmlContent) {
+      const box = document.getElementById('formAlert');
+      box.className = 'alert ' + (type === 'error' ? 'alert-error' : 'alert-success');
+      box.innerHTML = htmlContent;
+      box.style.display = 'block';
+    }
+
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.classList.add('show');
+      setTimeout(() => t.classList.remove('show'), 2500);
+    }
+  </script>
+</body>
+</html>
